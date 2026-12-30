@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027 • Жаңа жылыңмен!</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #23123f 0%, #090616 65%, #030208 100%);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #fff;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    canvas#space {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .orbit-layer {
+      position: fixed;
+      inset: 0;
+      perspective: 950px;
+      transform-style: preserve-3d;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .center-hub {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      z-index: 3;
+      pointer-events: none;
+      width: min(92vw, 680px);
+    }
+
+    .center-slide {
+      position: relative;
+      min-height: 190px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hub-item {
+      position: absolute;
+      opacity: 0;
+      transform: scale(0.75) translateY(14px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+      text-shadow: 0 0 24px rgba(255, 95, 175, 0.85), 0 0 55px rgba(130, 190, 255, 0.45);
+    }
+
+    .hub-item.active {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+
+    .hub-year {
+      font-size: clamp(3.4rem, 11vw, 6.2rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      background: linear-gradient(180deg, #fff5c0 0%, #ff85c0 55%, #b56cff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hub-heart {
+      font-size: clamp(4.2rem, 13vw, 7rem);
+      filter: drop-shadow(0 0 28px rgba(255, 45, 130, 0.95));
+      animation: beat 1.6s ease-in-out infinite;
+    }
+
+    .hub-greeting {
+      font-size: clamp(1.9rem, 6.5vw, 3.6rem);
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      line-height: 1.15;
+    }
+
+    @keyframes beat {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.13); }
+    }
+
+    .orbit-item {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 10px 12px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(6px);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 140, 210, 0.25);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .orbit-item:hover, .orbit-item:active {
+      border-color: #ff9ed2;
+      box-shadow: 0 0 28px rgba(255, 110, 190, 0.75);
+    }
+
+    .orbit-emoji {
+      font-size: clamp(1.8rem, 4.8vw, 2.7rem);
+      line-height: 1;
+    }
+
+    .orbit-label {
+      font-size: 0.72rem;
+      color: rgba(255, 240, 250, 0.9);
+      white-space: nowrap;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 10;
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(18, 12, 34, 0.72);
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+
+    .bottom-hint {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      font-size: 0.82rem;
+      color: rgba(255, 255, 255, 0.78);
+      background: rgba(0, 0, 0, 0.4);
+      padding: 6px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(5, 3, 12, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .card {
+      width: min(92vw, 420px);
+      background: linear-gradient(165deg, #25153d 0%, #120b24 100%);
+      border: 1px solid rgba(255, 175, 220, 0.42);
+      border-radius: 26px;
+      padding: 28px 22px 24px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 35px rgba(255, 90, 170, 0.3);
+      animation: popIn 0.28s ease;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.84); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .card-badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ffaad8;
+      margin-bottom: 10px;
+    }
+
+    .card-icon {
+      font-size: 3.2rem;
+      margin-bottom: 12px;
+    }
+
+    .card-text {
+      font-size: 1.15rem;
+      line-height: 1.55;
+      color: #fff;
+      margin-bottom: 22px;
+    }
+
+    .close-btn {
+      background: linear-gradient(90deg, #ff4d9d, #9d5cff);
+      border: none;
+      color: #fff;
+      font-weight: 700;
+      padding: 10px 26px;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="space"></canvas>
+
+  <div class="top-bar">
+    <button class="btn" id="musicBtn" type="button">🎵 Love Song: Қосу</button>
+  </div>
+
+  <div class="center-hub">
+    <div class="center-slide">
+      <div class="hub-item active" id="hub0"><div class="hub-year">2027</div></div>
+      <div class="hub-item" id="hub1"><div class="hub-heart">❤️</div></div>
+      <div class="hub-item" id="hub2"><div class="hub-greeting">ЖАҢА ЖЫЛЫҢМЕН</div></div>
+    </div>
+  </div>
+
+  <div class="orbit-layer" id="orbitLayer"></div>
+
+  <div class="bottom-hint">Гүлді 💐, қарды ❄️ немесе ойыншықты 🎄 бас</div>
+
+  <div class="modal-backdrop" id="cardModal" role="dialog" aria-modal="true">
+    <div class="card">
+      <div class="card-badge" id="cardBadge">АШЫҚХАТ</div>
+      <div class="card-icon" id="cardIcon">💐</div>
+      <p class="card-text" id="cardText"></p>
+      <button class="close-btn" id="closeCard" type="button">Жабу</button>
+    </div>
+  </div>
+
+  <script>
+    // 1. Ортадағы 3 элементті кезектестіру: 2027 -> ❤️ -> ЖАҢА ЖЫЛЫҢМЕН
+    const hubs = [
+      document.getElementById("hub0"),
+      document.getElementById("hub1"),
+      document.getElementById("hub2")
+    ];
+    let hubIdx = 0;
+    setInterval(() => {
+      hubs[hubIdx].classList.remove("active");
+      hubIdx = (hubIdx + 1) % hubs.length;
+      hubs[hubIdx].classList.add("active");
+    }, 2800);
+
+    // 2. Айналып ұшып жүретін интерактивті заттар
+    const cards = {
+      flower: {
+        badge: "ГҮЛ АШЫҚХАТЫ",
+        icon: "💐",
+        text: "Бар әлемнің гүлі ұялады сенің көріңнен💐"
+      },
+      snow: {
+        badge: "ҚАР ТІЛЕГІ",
+        icon: "❄️",
+        text: "Жаңа жылда жаңа жетістіктермен өз мақсаттарымызға жетіп армандарымыз орындалсын☺️"
+      },
+      toy: {
+        badge: "ОЙЫНШЫҚ ТІЛЕГІ",
+        icon: "🎄",
+        text: "Әрдайым жүзіңнен күлкі кетпесін пішнәй❤️"
+      }
+    };
+
+    const orbitSpecs = [
+      { key: "flower", emoji: "💐", label: "Гүл", angle: 0.0, rx: 0.36, ry: 0.16, speed: 0.00055, zOffset: 0 },
+      { key: "snow",   emoji: "❄️", label: "Қар", angle: 1.05, rx: 0.42, ry: 0.22, speed: -0.00045, zOffset: 1 },
+      { key: "toy",    emoji: "🎄", label: "Ойыншық", angle: 2.1, rx: 0.38, ry: 0.18, speed: 0.0005, zOffset: 2 },
+      { key: "flower", emoji: "🌷", label: "Гүл", angle: 3.15, rx: 0.40, ry: 0.15, speed: -0.00042, zOffset: 3 },
+      { key: "snow",   emoji: "🌨️", label: "Қар", angle: 4.2, rx: 0.34, ry: 0.24, speed: 0.00048, zOffset: 4 },
+      { key: "toy",    emoji: "🧸", label: "Ойыншық", angle: 5.25, rx: 0.41, ry: 0.19, speed: -0.00052, zOffset: 5 }
+    ];
+
+    const orbitLayer = document.getElementById("orbitLayer");
+    const orbitNodes = orbitSpecs.map((spec) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "orbit-item";
+      el.innerHTML = `<span class="orbit-emoji">${spec.emoji}</span><span class="orbit-label">${spec.label}</span>`;
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openCard(spec.key);
+        burst(e.clientX, e.clientY, 45);
+        ensureMusic();
+      });
+      orbitLayer.appendChild(el);
+      return { el, spec };
+    });
+
+    const modal = document.getElementById("cardModal");
+    const cardBadge = document.getElementById("cardBadge");
+    const cardIcon = document.getElementById("cardIcon");
+    const cardText = document.getElementById("cardText");
+
+    function openCard(key) {
+      const data = cards[key];
+      cardBadge.textContent = data.badge;
+      cardIcon.textContent = data.icon;
+      cardText.textContent = data.text;
+      modal.classList.add("open");
+    }
+
+    document.getElementById("closeCard").addEventListener("click", () => modal.classList.remove("open"));
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.remove("open");
+    });
+
+    // 3. Ғарыш, галактика, қар және отшашу
+    const canvas = document.getElementById("space");
+    const ctx = canvas.getContext("2d");
+    let w, h;
+    function resize() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const sparks = [];
+    function burst(x, y, count = 38) {
+      const palette = ["#ff66b3", "#ffd166", "#8be9fd", "#d0a2ff", "#ffffff"];
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count + Math.random() * 0.25;
+        const sp = 1.4 + Math.random() * 4.8;
+        sparks.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          life: 1,
+          decay: 0.015 + Math.random() * 0.015,
+          color: palette[Math.floor(Math.random() * palette.length)]
+        });
+      }
+    }
+
+    window.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".orbit-item, .btn, .card")) return;
+      burst(e.clientX, e.clientY, 42);
+      ensureMusic();
+    });
+
+    setInterval(() => burst(Math.random() * w, Math.random() * h * 0.45, 28), 1800);
+
+    const stars = Array.from({ length: 140 }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: 0.6 + Math.random() * 2,
+      s: 0.3 + Math.random() * 1.1
+    }));
+
+    function draw(now) {
+      ctx.fillStyle = "rgba(7, 4, 18, 0.24)";
+      ctx.fillRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h / 2;
+
+      // Спираль галактика
+      for (let i = 0; i < 160; i++) {
+        const arm = i % 2 === 0 ? 0 : Math.PI;
+        const angle = i * 0.14 + now * 0.00035 + arm;
+        const dist = i * 1.25;
+        const x = cx + Math.cos(angle) * dist * 0.58;
+        const y = cy + Math.sin(angle) * dist * 0.22;
+        ctx.fillStyle = i % 3 === 0 ? "rgba(255,140,210,0.22)" : "rgba(155,205,255,0.18)";
+        ctx.fillRect(x, y, 2.2, 2.2);
+      }
+
+      // Қар / жұлдыздар
+      ctx.fillStyle = "rgba(255,255,255,0.78)";
+      for (const st of stars) {
+        st.y += st.s;
+        if (st.y > h) { st.y = -4; st.x = Math.random() * w; }
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Отшашу ұшқындары
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.05;
+        p.life -= p.decay;
+        if (p.life <= 0) { sparks.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(p.life, 0);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 3D орбитадағы заттарды қозғалту
+      for (const { el, spec } of orbitNodes) {
+        const t = spec.angle + now * spec.speed;
+        const depth = Math.sin(t); // -1..1
+        const x = Math.cos(t) * w * spec.rx;
+        const y = Math.sin(t) * h * spec.ry + Math.sin(now * 0.0018 + spec.zOffset) * 14;
+        const scale = 0.78 + (depth + 1) * 0.22;
+        const zIndex = depth > 0 ? 5 : 1;
+        el.style.zIndex = String(zIndex);
+        el.style.opacity = String(0.68 + (depth + 1) * 0.16);
+        el.style.transform = `translate(-50%, -50%) translate3d(${x}px, ${y}px, ${depth * 90}px) scale(${scale})`;
+      }
+
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+
+    // 4. Сөзсіз инструменталды Love Song (Web Audio API)
+    let audioCtx = null;
+    let musicTimer = null;
+    let isPlaying = false;
+    const musicBtn = document.getElementById("musicBtn");
+
+    // Романтикалық аккордтар мен нәзік әуен (C maj7 -> A min7 -> F maj7 -> G6)
+    const progression = [
+      [261.63, 329.63, 392.00, 493.88],
+      [220.00, 261.63, 329.63, 392.00],
+      [174.61, 220.00, 261.63, 349.23],
+      [196.00, 246.94, 293.66, 392.00]
+    ];
+    const melody = [
+      523.25, 659.25, 587.33, 493.88,
+      440.00, 523.25, 659.25, 587.33,
+      523.25, 440.00, 392.00, 440.00,
+      493.88, 587.33, 659.25, 587.33
+    ];
+    let step = 0;
+
+    function playStep() {
+      if (!audioCtx || !isPlaying) return;
+      const now = audioCtx.currentTime;
+      const chord = progression[Math.floor(step / 4) % progression.length];
+
+      // Жұмсақ пад (аккорд)
+      if (step % 4 === 0) {
+        chord.forEach((freq) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.03, now + 0.35);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.5);
+          osc.connect(gain).connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 2.6);
+        });
+      }
+
+      // Нәзік әуен (сөзсіз)
+      const note = melody[step % melody.length];
+      const mOsc = audioCtx.createOscillator();
+      const mGain = audioCtx.createGain();
+      mOsc.type = "triangle";
+      mOsc.frequency.setValueAtTime(note, now);
+      mGain.gain.setValueAtTime(0.0001, now);
+      mGain.gain.exponentialRampToValueAtTime(0.045, now + 0.08);
+      mGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+      mOsc.connect(mGain).connect(audioCtx.destination);
+      mOsc.start(now);
+      mOsc.stop(now + 0.78);
+
+      step++;
+    }
+
+    function startMusic() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      isPlaying = true;
+      musicBtn.textContent = "🔊 Love Song: Өшіру";
+      clearInterval(musicTimer);
+      playStep();
+      musicTimer = setInterval(playStep, 620);
+    }
+
+    function stopMusic() {
+      isPlaying = false;
+      clearInterval(musicTimer);
+      musicBtn.textContent = "🎵 Love Song: Қосу";
+    }
+
+    function ensureMusic() {
+      if (!isPlaying && !audioCtx) startMusic();
+    }
+
+    musicBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (isPlaying) stopMusic();
+      else startMusic();
+    });
+  </script>
+</body>
+</html>
